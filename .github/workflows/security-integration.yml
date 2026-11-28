@@ -1,0 +1,61 @@
+name: Omarchy security integration
+
+on:
+  push:
+    branches:
+      - audit/security-integration
+  pull_request:
+    branches:
+      - quattro
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omarchy-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arch-root-security-tests:
+    name: Arch Linux root-level security tests
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install isolated test tools
+        run: |
+          pacman -Syu --noconfirm --needed bash bats shellcheck git
+
+      - name: Verify disposable root test environment
+        run: |
+          test "$(id -u)" -eq 0
+          test -d /run
+          printf 'Arch Linux: '
+          cat /etc/os-release | grep '^PRETTY_NAME='
+          printf 'Running as UID %s\n' "$(id -u)"
+
+      - name: Parse privileged security-sensitive scripts
+        run: |
+          bash -n bin/omarchy-git-url-check
+          bash -n bin/omarchy-security-functions
+          bash -n bin/omarchy-sudo-passwordless
+          bash -n bin/omarchy-update
+          bash -n bin/omarchy-theme-set
+          bash -n bin/omarchy-system-factory-reset
+
+      - name: Check security helper for shell errors
+        run: |
+          shellcheck --severity=error \
+            bin/omarchy-git-url-check \
+            bin/omarchy-security-functions
+
+      - name: Test Git transport-helper rejection
+        run: bats --print-output-on-failure tests/security/git-url-check.bats
+
+      - name: Test root-owned filesystem boundary helpers
+        run: bats --print-output-on-failure tests/security/root-paths.bats
