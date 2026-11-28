@@ -18,10 +18,9 @@ teardown() {
 }
 
 @test "rejects a symlink as a privileged directory" {
-  ln -s "$TEST_PARENT" "$TEST_PARENT-link"
-  run omarchy_security_assert_root_directory "$TEST_PARENT-link" 755
+  ln -s "$TEST_PARENT" "$TEST_PARENT/link"
+  run omarchy_security_assert_root_directory "$TEST_PARENT/link" 755
   [ "$status" -ne 0 ]
-  rm -f "$TEST_PARENT-link"
 }
 
 @test "creates a private root-owned directory with mode 0700" {
